@@ -2,71 +2,68 @@
   <a class="btn btn-soft" href="mailto:Ventsharm@ventsharmblogs.co.uk">Email me</a>
 </div></section><div class="section-title">Addresses</div><section class="card"><div class="label">Letters ONLY ✉️</div><div class="value" id="lettersAddr">Unit 29961, PO Box 7169, Poole, BH15 9EL</div><div class="actions"><button class="btn btn-primary" onclick="copyText(document.getElementById('lettersAddr').innerText,'Letters address copied')">Copy address</button></div></section><section class="card"><div class="label">Parcels ONLY 📦</div><div class="value" id="parcelAddr">Unit 29961, Courier Point, 13 Freeland Park, Wareham Road, Poole, Dorset, BH16 6FH, UK</div><div class="actions"><button class="btn btn-primary" onclick="copyText(document.getElementById('parcelAddr').innerText,'Parcel address copied')">Copy address</button></div></section><section class="card img-card"><img src="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiAPJMZchqm5dUJGMf049cQn1ebqs-AFNVfhQHND3gTzj4FLOMO31yFAlMlw1S9obZO-lPbx4o-XraSxTwpATAGbpgZl7Knv1wex_XmNkEEFdjingcHyWzn8jB3klMa6-BrvEthh-5ClMwkbZpMPzQ5QD3V7vFJ7BdVne7thPl62owCNys2vl95FbZJTjI/s1536/1000014949.png" alt="Decorative envelope with flowers"></section><div class="footer">Thank you lovelies!</div><footer style="text-align:center;margin-top:24px;color:#6a6172;font-size:14px"><p>©️ 2026 Ventsharm</p></footer></div><div class="toast" id="toast">Copied</div><script>function copyText(t,m){navigator.clipboard.writeText(t).then(function(){showToast(m||'Copied')})}function showToast(t){var e=document.getElementById('toast');e.textContent=t;e.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(function(){e.classList.remove('show')},1800)}</script><script>
 (() => {
-  function revealPhoto(photo, source = photo) {
+  function revealPhoto(photo, source = photo, preview) {
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
-    if (motion.matches || !motion.addEventListener || !photo.animate || !window.IntersectionObserver ||
-        !window.ResizeObserver || !CSS.supports('clip-path','circle(0% at center)')) return;
-
-    const closed = {clipPath:'circle(0% at center)'};
-    const cover = photo.animate([closed,closed], {duration:1,fill:'both'});
-    const ring = document.createElement('span');
-    ring.setAttribute('aria-hidden','true');
-    ring.style.cssText = 'position:absolute;pointer-events:none;width:34px;height:34px;box-sizing:border-box;border-radius:50%;border:2px solid #93757542;border-top-color:#865358;z-index:1';
-    const parent = photo.parentElement;
-    if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
-    parent.append(ring);
-    ring.animate([{transform:'rotate(0deg)'},{transform:'rotate(360deg)'}],{duration:800,iterations:Infinity});
-    function position() {
-      ring.hidden = !photo.offsetWidth || !photo.offsetHeight;
-      ring.style.left = photo.offsetLeft + photo.offsetWidth / 2 - 17 + 'px';
-      ring.style.top = photo.offsetTop + photo.offsetHeight / 2 - 17 + 'px';
-    }
-    const resize = new ResizeObserver(position);
-    resize.observe(photo);
-    resize.observe(parent);
-    position();
-
-    let timer;
-    let started = null;
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
-        observer.disconnect();
-        started = performance.now();
-        ready();
+    if (source.complete || motion.matches || !photo.animate ||
+        !motion.addEventListener || !CSS.supports('clip-path','circle(0% at center)')) return;
+  
+    let observer;
+    let animation;
+    const originalBackground = photo.style.backgroundImage;
+    const originalPosition = photo.style.backgroundPosition;
+    const originalSize = photo.style.backgroundSize;
+    function finish() {
+      observer?.disconnect();
+      animation?.cancel();
+      if (preview && animation) {
+        photo.style.backgroundImage = originalBackground;
+        photo.style.backgroundSize = originalSize;
+        photo.style.backgroundPosition = originalPosition;
       }
-    });
-    function stop() {
-      clearTimeout(timer);
-      observer.disconnect();
-      resize.disconnect();
-      ring.remove();
-      cover.cancel();
-      source.removeEventListener('load',ready);
-      source.removeEventListener('error',stop);
-      motion.removeEventListener('change',stop);
+      source.removeEventListener('load', finish);
+      source.removeEventListener('error', finish);
+      motion.removeEventListener('change', finish);
     }
-    function ready() {
-      if (started === null || !source.complete) return;
-      if (!source.naturalWidth) return stop();
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        stop();
-        photo.animate([
-          {clipPath:'circle(0% at center)'},
-          {clipPath:'circle(7% at center)',offset:.13},
-          {clipPath:'circle(71% at center)'}
-        ],{duration:1250,easing:'cubic-bezier(.36,.04,.2,1)'});
-      },Math.max(0,550 - (performance.now() - started)));
+    function start() {
+      if (source.complete) return finish();
+      if (preview) {
+        const miniature = 'url(data:image/webp;base64,' + preview + ')';
+        if (photo === source) {
+          photo.style.backgroundImage = miniature;
+          photo.style.backgroundSize = 'cover';
+          photo.style.backgroundPosition = 'center';
+        } else {
+          photo.style.backgroundImage = getComputedStyle(photo).backgroundImage + ', ' + miniature;
+        }
+      }
+      // Let the native load event uncover the last corners immediately.
+      animation = photo.animate([
+        {clipPath:'circle(5% at center)'},
+        {clipPath:'circle(44% at center)', offset:0.35},
+        {clipPath:'circle(69% at center)'}
+      ], {duration:3400, easing:'ease-out', fill:'both'});
     }
-    observer.observe(photo);
-    source.addEventListener('load',ready);
-    source.addEventListener('error',stop);
-    motion.addEventListener('change',stop);
-    if (source.complete && !source.naturalWidth) stop();
-    return stop;
+    source.addEventListener('load', finish);
+    source.addEventListener('error', finish);
+    motion.addEventListener('change', finish);
+    if (source.loading === 'lazy' && window.IntersectionObserver) {
+      observer = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        observer.disconnect();
+        source.loading = 'eager';
+        start();
+      });
+      observer.observe(photo);
+    } else {
+      start();
+    }
+    return finish;
   }
 
-  document.querySelectorAll('.img-card img').forEach(photo => revealPhoto(photo));
+  const previews = [
+    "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"
+];
+  document.querySelectorAll('.img-card img').forEach((photo,index) => revealPhoto(photo,photo,previews[index]));
 })();
 </script>
 </body></html>
